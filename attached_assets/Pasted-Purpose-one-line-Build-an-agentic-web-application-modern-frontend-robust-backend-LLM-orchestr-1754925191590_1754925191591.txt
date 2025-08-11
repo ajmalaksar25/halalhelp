@@ -1,0 +1,319 @@
+Purpose (one-line)
+Build an agentic web application (modern frontend + robust backend + LLM orchestration) that serves Shariah/halal-compliant equity screening, halal SIP suggestions, watchlists, portfolio tools and report generation — using the provided table from https://halalstock.in/halal-shariah-compliant-shares-list/ as the primary equity list.
+
+High-level architecture (short)
+Frontend: React + Tailwind CSS (production-ready, responsive), single-page app (Vite or Next.js).
+
+Backend: Node.js (TypeScript) + Express or Fastify; Postgres for relational data; Redis for caching; optional vector DB (Pinecone/Weaviate/pgvector) for RAG/semantic search.
+
+ETL / Ingestion layer: Scheduled crawler / scraper that fetches the halal stock table, normalizes data, stores into DB.
+
+LLM Orchestration: Groq or Anthropic Claude as the LLM provider for reasoning, natural language UI, and agentic workflows. Use an orchestration mediator (e.g., LangChain-style or custom agent manager).
+
+Search & RAG: Vectorize company descriptions, screening rationales, and user Q/A context into vector DB for retrieval.
+
+Auth & Accounts: OAuth + JWT, user profiles, watchlists, saved portfolios.
+
+Monitoring & Logging: Sentry + Prometheus; crawler scraping logs + alerts.
+
+Data ingestion: Halal stock table (detailed)
+Primary source: https://halalstock.in/halal-shariah-compliant-shares-list/
+
+ETL steps (automatable):
+
+Fetch page (GET). Respect robots.txt and rate limits.
+
+Parse HTML using a robust HTML parser (Puppeteer if JS-rendered, else Cheerio).
+
+Locate table — try these selectors in order:
+
+table elements on the page (first table with more than 5 rows)
+
+#halal-stock-table or .tablepress or table.wp-block-table (common WP table classes)
+
+If page has multiple tables, pick the one whose header contains keywords: Company, Symbol, ISIN, Sector, Remarks.
+
+Extract rows → produce normalized columns:
+
+company_name (string)
+
+ticker_symbol (string)
+
+isin (string, optional)
+
+exchange (e.g., NSE/BSE/NYSE) — infer from symbol or provide null
+
+sector (string)
+
+screening_status (e.g., Halal / Needs Review / Excluded)
+
+screening_notes (string) — any commentary in table
+
+last_updated (date) — parse from page if available, else set ingestion timestamp
+
+source_url (string)
+
+Clean & Normalize
+
+Trim whitespace, unify casing, validate ISINs with regex.
+
+Resolve ticker -> exchange mapping using an exchange lookup service.
+
+Enrich
+
+Use finance APIs (AlphaVantage, YahooFinance scraping, or Exchange APIs) to fetch latest price, market cap, sector classification, and basic fundamentals.
+
+Store quote snapshot in stock_quotes table with timestamp.
+
+Store into Postgres tables:
+
+companies (id, company_name, ticker, isin, exchange, sector, description, halal_status, halal_notes, source_url, last_seen)
+
+quotes (company_id, datetime, price, market_cap, pe_ratio, dividend_yield...)
+
+halal_audit_log (company_id, source, rule_evaluation, timestamp)
+
+Scheduling
+
+Run full crawl daily; incremental every 6 hours for price updates.
+
+Fallback / Manual upload
+
+If the URL cannot be fetched, provide admin UI to upload CSV/Excel and map columns.
+
+SIPs data: source & ingestion
+Goal: Provide SIP (Systematic Investment Plan) suggestions and mutual fund data, specifically halal-compatible mutual funds where available, or filter conventional funds by Shariah rules.
+
+Candidate sources (choose one / multiple depending on region):
+
+India: https://api.mfapi.in/ (community MF API) for NAV history; official AMFI (Association of Mutual Funds in India) datasets for authoritative info; CAMS / Karvy (vendor) for enterprise feeds (may require partnerships).
+
+Global: Morningstar / Morningstar Direct (paid); Lipper; Yahoo Finance mutual fund endpoints; fund provider APIs.
+
+Open fallback: Scrape fund lists from fund houses and aggregate NAV historicals.
+
+Ingestion mechanism (similar to equities):
+
+Fetch fund list (API or HTML)
+
+Extract fund metadata: fund_name, amfi_code or isin, fund_house, category, asset_allocation, aum, expense_ratio, inception_date.
+
+NAV time series → store in fund_nav table (date, nav).
+
+SIP simulator backend function: given amount, frequency, start_date, fund_id → simulate SIP performance, graph IRR, CAGR, drawdowns.
+
+Shariah filter for funds: apply compliance rules (see next section) or mark funds for human review.
+
+User UI: suggest halal funds and generate SIP plans with timelines and charts.
+
+(If you want, I can run a live search to confirm the best public API for the region you target; I attempted to fetch the halalstock page but the fetch failed — if you confirm region, I’ll look up exact API endpoints.)
+
+Shariah/Halal screening rules (engine)
+Implement a rules engine that codifies typical Shariah screening logic (customize as needed):
+
+Primary business screening — exclude companies whose primary business involves: alcohol, gambling, pork, conventional banking (interest-bearing), insurance, entertainment contrary to morals, tobacco, adult entertainment, weapons, etc. (map to NAICS/SIC or keywords).
+
+Financial ratios screening — typical thresholds (configurable):
+
+Non-permissible income ratio ≤ X% (e.g., 5%)
+
+Debt / Market cap or Debt / Total assets ≤ Y% (configurable)
+
+Cash & interest-bearing securities / assets ≤ Z%
+
+Dividend purity check — determine portion of income from non-compliant activities and flag proportion to be purified (charity).
+
+Human-in-the-loop — allow analysts to override and log decisions.
+
+Audit trail — store per-company evaluation with rule-by-rule outputs in halal_audit_log.
+
+All thresholds must be configurable via admin UI.
+
+LLM usage (Groq / Anthropic Claude)
+Roles for the LLM:
+
+Natural language query interpreter (user asks “Show me halal tech stocks under ₹50,000 market cap”).
+
+Explainability & compliance rationale: for any company, produce a short human-readable explanation of why it’s halal or not, referencing the applied rules and data.
+
+SIP plan advisor: walk user through SIP choices with risk-profile prompts.
+
+Agentic orchestration: coordinate multi-step tasks (e.g., “Build me a watchlist of halal consumer goods stocks in India with dividend yield > 2% and P/E < 25, then create a 3-year SIP plan using 50% cash + 50% monthly buys”).
+
+Conversational assistant + step-by-step operational tasks (confirm trades are off-platform; provide links and CSV exports).
+
+Prompt templates / system messages (examples to include):
+
+System: “You are a financial assistant specialized in Shariah-compliant equity and fund screening. Use the company database and rules engine. Always provide explicit references to rule outputs (numbers) and source URLs. Use conservative language and remind users this is informational and not investment advice.”
+
+Retrieval augmented calls: fetch up-to-date company rows + latest quote, include those fields into the LLM context.
+
+Safety: add disclaimers; flag high-stakes topics; for legal/financial disclaimers, push to human review.
+
+Agent design:
+
+Use a step executor that:
+
+Parses user intent (LLM).
+
+Maps to internal actions (DB query, run screening rules, fetch NAVs, run SIP sim).
+
+Assembles results and asks follow-ups only if strictly necessary.
+
+Provide deterministic outputs for numeric tasks (no hallucinated numbers): LLM should not invent price/ratio values; always read from DB or call quote_service.
+
+APIs to implement (essential)
+GET /api/stocks – filters: sector, halal_status, price_range, market_cap_range, exchange, text search.
+
+GET /api/stocks/:id – returns company metadata, last quote, halal_audit_log, explanation (LLM-generated).
+
+GET /api/funds – filters: category, halal_status, fund_house.
+
+POST /api/simulate/sip – body: { fund_id, amount, frequency, start_date } => returns simulation.
+
+POST /api/ingest/halalstock – admin-only endpoint to trigger re-ingest of the target URL or uploaded CSV.
+
+GET /api/llm/explain – produce a human-readable compliance summary; requires retrieval of the relevant docs and audit logs.
+
+GET /api/search – semantic search across companies / reports (uses vector DB).
+
+Data model (simplified)
+users (id, email, name, preferences)
+
+companies (id, name, ticker, isin, exchange, sector, halal_status, halal_notes, description, source_url, last_seen)
+
+quotes (id, company_id, datetime, price, market_cap, pe_ratio, eps, dividend_yield)
+
+halal_audit_log (id, company_id, rule_name, rule_value, threshold, result_bool, notes, timestamp)
+
+funds (id, name, isin/amfi_code, fund_house, category, expense_ratio, aum, halal_status)
+
+fund_nav (fund_id, date, nav)
+
+watchlists (user_id, name, items)
+
+vector_documents (id, doc_type, text, embedding_id)
+
+Frontend: UI style & functionality (exact spec you asked to place at the end)
+UI Style (visual design)
+Design language: Clean, modern, airy. Use Tailwind CSS with a neutral palette:
+
+Primary: deep indigo (indigo-600) for CTAs
+
+Accent: teal (teal-400) for positive badges (Halal)
+
+Background: white / light gray with dark-mode support
+
+Typography: Inter (variable) — large readable sizes, 1.25–1.5rem for headings
+
+Spacing: consistent 8px baseline, generous padding (p-4 to p-8)
+
+Components: Card-based layout, soft shadows, 12px border-radius (rounded-lg), micro-interactions with Framer Motion.
+
+Charts: Recharts (or Chart.js) for time series and SIP simulations. Keep charts minimal — no custom colors; follow system theme.
+
+Icons: Lucide or Heroicons for clean lines.
+
+Accessibility: High-contrast mode, keyboard navigable, ARIA labels on interactive elements.
+
+Frontend pages & components (functionality)
+Landing / Discover
+
+Hero: “Search halal stocks, build SIPs, save watchlists”
+
+Quick filters: Region (India/Global), Sector, Halal status.
+
+Trending halal tickers and top movers (based on daily quote changes).
+
+Search & Filter page
+
+Text search (LLM-enabled natural language search).
+
+Multi-filters: sector, price range, market cap, halal_status, exchange, PE range.
+
+Result cards: short summary, last price, halal badge, pe_ratio, market cap, quick action (Add to Watchlist).
+
+Sort options: relevance, price change, dividend yield.
+
+Company detail page
+
+Header: name, ticker, exchange, current price, price change.
+
+Halal status badge + concise compliance summary (LLM text + audit metrics).
+
+Tabs: Overview | Financials | Halal Audit (detailed rule outputs) | News | Similar halal companies.
+
+CTA: Add to watchlist, export CSV, schedule alerts.
+
+Funds / SIPs page
+
+Fund list with fundamental columns: expense_ratio, aum, halal_tag.
+
+SIP simulator modal: inputs (amount, frequency, fund selection, start date) and results: table + chart + CAGR/returns.
+
+Recommendation engine: “Suggested halal SIPs based on your risk profile” (LLM generates rationale).
+
+Watchlist / Portfolio
+
+Multiple watchlists, real-time price updates (websockets).
+
+Portfolio simulator: aggregate holdings, performance chart, risk metrics.
+
+Compliance Center (Admin/Analyst UI)
+
+Audit dashboard: newly added/updated companies, rule fails, manual override.
+
+Re-run screening job UI, CSV upload mapping tool.
+
+Conversational Assistant
+
+Floating chat widget (LLM-driven). Example interactions:
+
+“Show me halal energy stocks under ₹50bn with dividend yield > 2%.”
+
+“Explain why XYZ Ltd is halal.”
+
+Assistant returns deterministic, sourced answers and offers to create watchlists or run SIP sims.
+
+Export & Reports
+
+Download company lists, halal audit reports (PDF), SIP plan PDFs.
+
+Settings & Profile
+
+Risk profile, default currency, region, notification preferences.
+
+Interactions & UX details
+Onboarding: Quick 3-step onboarding: region selection, risk profile (conservative/moderate/aggressive), preferred asset classes.
+
+Microcopy: All compliance content includes explicit sources and timestamps. Every investment suggestion must include a short disclaimer and “Not financial advice”.
+
+Performance: Lazy load heavy data, infinite scroll for large lists, caching for repeated LLM responses.
+
+Offline / Export: Allow CSV export of any table and PDF reports for audits.
+
+Deployment & infra
+Containerize: Docker, orchestrate with Kubernetes (EKS/GKE).
+
+CI/CD: GitHub Actions pipeline with tests (unit + integration).
+
+Secrets management: Vault or cloud provider secret store.
+
+Scale considerations: Separate crawling/ETL workers; queue via RabbitMQ or SQS.
+
+Example LLM system prompt (drop-in to Groq / Anthropic)
+System: “You are a Shariah-compliance assistant for halal investment. Use the structured data returned from the backend endpoints /api/stocks/:id and /api/halal_audit/:company_id to produce evidence-based, sourced answers. When asked for filters, translate natural language into the system’s filter fields. DO NOT hallucinate financial metrics — if a value is missing, ask to retrieve it or return ‘data not available’. Always include the audit log details (rule name → value → threshold → result) for compliance conclusions. For SIP suggestions, call the SIP simulator and present numeric summaries (CAGR, final_value, total_invested) and a short plain-language recommendation. Prefix every response with a short one-sentence summary and end with a legal disclaimer. If the user asks to perform trades, clearly state the system is informational and provide export options for manual execution.”
+
+Deliverables (what to hand back to engineers / LLM)
+ETL script(s) to fetch and parse https://halalstock.in/... table with column mapping and a fallback CSV uploader.
+
+Backend API endpoints and DB schema.
+
+LLM prompt templates and agent orchestration logic (intent parsing → action mapping → retrieval → final answer).
+
+Frontend React components & pages described above, with Tailwind and Framer Motion.
+
+Compliance rules module (configurable thresholds) and admin UI.
+
+Tests: unit tests for rule engine, integration tests for ETL, e2e for key flows.
+
