@@ -1,0 +1,195 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: hsl(210, 20%, 98%);
+  --foreground: hsl(210, 25%, 7.8431%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(210, 25%, 7.8431%);
+  --popover: hsl(0, 0%, 100%);
+  --popover-foreground: hsl(210, 25%, 7.8431%);
+  --primary: hsl(239, 62%, 57%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(210, 40%, 98%);
+  --secondary-foreground: hsl(210, 25%, 7.8431%);
+  --muted: hsl(210, 40%, 96%);
+  --muted-foreground: hsl(210, 25%, 45%);
+  --accent: hsl(210, 40%, 93%);
+  --accent-foreground: hsl(210, 25%, 7.8431%);
+  --destructive: hsl(0, 84%, 60%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(214, 32%, 91%);
+  --input: hsl(214, 32%, 91%);
+  --ring: hsl(239, 62%, 57%);
+  --chart-1: hsl(239, 62%, 57%);
+  --chart-2: hsl(173, 58%, 39%);
+  --chart-3: hsl(196, 75%, 46%);
+  --chart-4: hsl(43, 74%, 66%);
+  --chart-5: hsl(27, 87%, 67%);
+  --sidebar: hsl(0, 0%, 100%);
+  --sidebar-foreground: hsl(210, 25%, 7.8431%);
+  --sidebar-primary: hsl(239, 62%, 57%);
+  --sidebar-primary-foreground: hsl(0, 0%, 100%);
+  --sidebar-accent: hsl(210, 40%, 93%);
+  --sidebar-accent-foreground: hsl(210, 25%, 7.8431%);
+  --sidebar-border: hsl(214, 32%, 91%);
+  --sidebar-ring: hsl(239, 62%, 57%);
+  
+  /* Custom variables for halal theme */
+  --halal-primary: hsl(173, 58%, 39%);
+  --halal-foreground: hsl(0, 0%, 100%);
+  --halal-muted: hsl(173, 58%, 95%);
+  --non-halal: hsl(0, 84%, 60%);
+  --under-review: hsl(43, 74%, 66%);
+  
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+  --font-serif: Georgia, serif;
+  --font-mono: 'SF Mono', Monaco, Inconsolata, 'Roboto Mono', monospace;
+  --radius: 0.75rem;
+}
+
+.dark {
+  --background: hsl(210, 20%, 7%);
+  --foreground: hsl(213, 31%, 91%);
+  --card: hsl(210, 20%, 10%);
+  --card-foreground: hsl(213, 31%, 91%);
+  --popover: hsl(210, 20%, 10%);
+  --popover-foreground: hsl(213, 31%, 91%);
+  --primary: hsl(239, 62%, 62%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(210, 20%, 15%);
+  --secondary-foreground: hsl(213, 31%, 91%);
+  --muted: hsl(210, 20%, 15%);
+  --muted-foreground: hsl(213, 13%, 65%);
+  --accent: hsl(210, 20%, 15%);
+  --accent-foreground: hsl(213, 31%, 91%);
+  --destructive: hsl(0, 84%, 60%);
+  --destructive-foreground: hsl(0, 0%, 100%);
+  --border: hsl(210, 20%, 20%);
+  --input: hsl(210, 20%, 20%);
+  --ring: hsl(239, 62%, 62%);
+  --chart-1: hsl(239, 62%, 62%);
+  --chart-2: hsl(173, 58%, 45%);
+  --chart-3: hsl(196, 75%, 52%);
+  --chart-4: hsl(43, 74%, 72%);
+  --chart-5: hsl(27, 87%, 73%);
+  --sidebar: hsl(210, 20%, 10%);
+  --sidebar-foreground: hsl(213, 31%, 91%);
+  --sidebar-primary: hsl(239, 62%, 62%);
+  --sidebar-primary-foreground: hsl(0, 0%, 100%);
+  --sidebar-accent: hsl(210, 20%, 15%);
+  --sidebar-accent-foreground: hsl(213, 31%, 91%);
+  --sidebar-border: hsl(210, 20%, 20%);
+  --sidebar-ring: hsl(239, 62%, 62%);
+  
+  /* Dark mode halal colors */
+  --halal-primary: hsl(173, 58%, 45%);
+  --halal-foreground: hsl(0, 0%, 100%);
+  --halal-muted: hsl(173, 58%, 15%);
+  --non-halal: hsl(0, 84%, 60%);
+  --under-review: hsl(43, 74%, 72%);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply font-sans antialiased bg-background text-foreground;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-semibold;
+  }
+}
+
+@layer components {
+  .halal-badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-teal-100 text-teal-800 dark:bg-teal-900 dark:text-teal-200;
+  }
+  
+  .non-halal-badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200;
+  }
+  
+  .under-review-badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200;
+  }
+
+  .price-positive {
+    @apply text-emerald-600 dark:text-emerald-400;
+  }
+  
+  .price-negative {
+    @apply text-red-600 dark:text-red-400;
+  }
+  
+  .company-logo {
+    @apply w-10 h-10 rounded-lg flex items-center justify-center text-white font-bold text-sm;
+  }
+}
+
+@layer utilities {
+  .animate-fade-in {
+    animation: fade-in 0.3s ease-out;
+  }
+  
+  .animate-slide-up {
+    animation: slide-up 0.3s ease-out;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+}
+
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground));
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: hsl(var(--muted));
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground));
+}
